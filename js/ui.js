@@ -8,6 +8,7 @@ export class UI {
     this.layer = document.getElementById('ui');
     addEventListener('keydown', (e) => {
       const top = this.stack[this.stack.length - 1]; if (!top) return;
+      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.key !== 'Escape') return; // typing to a companion (voices.js)
       const k = e.key; const map = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', Enter: 'ok', z: 'ok', Z: 'ok', ' ': 'ok', Escape: 'back', x: 'back', X: 'back', Backspace: 'back' };
       if (map[k]) { e.preventDefault(); e.stopImmediatePropagation(); top(map[k]); }
     }, true);

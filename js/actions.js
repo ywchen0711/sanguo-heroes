@@ -24,6 +24,7 @@ import { diff } from './hardship.js';
 import { jobMenu, governor, canGovern, cityLine } from './govern.js';
 import { bLv } from './sim/build.js';
 import { awaken, traitsOf, traitHTML, combosWith, TRAIT, reroll } from './traits.js';
+import { valuesText } from './voices.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -171,10 +172,11 @@ export class Actions {
   // ---------------------------------------------------------------- the menu
   async menu() {
     if (this.ui.busy) return;
-    const k = await this.ui.choose([...(this.H.saga ? [{ k: 'saga', n: '劇情', d: '英傑傳奇的進度與目標' }] : []), { k: 'status', n: '狀態' }, { k: 'party', n: '隊伍' }, { k: 'equip', n: '裝備', sub: (this.H.bag || []).length || '' }, { k: 'items', n: '道具' }, { k: 'board', n: '情勢', d: '時局、機會（有期限）、民心', sub: (this.H.opps || []).filter((o) => !o.done && !o.missed).length || '' }, { k: 'missions', n: '任務', sub: this.H.missions.filter((m) => !m.done).length || '' }, { k: 'news', n: '年表' }, { k: 'realm', n: '天下' }, ...((this.G.rivals || []).length ? [{ k: 'rivals', n: '群雄榜', d: '你和電腦對手的排名' }, { k: 'martial', n: '武力榜', d: '天下最強的二十人' }] : []), { k: 'people', n: '人物', d: '稱號、結義兄弟、宿敵' }, { k: 'dex', n: '武將圖鑑', sub: Object.keys(this.H.dex || {}).length }, { k: 'tdex', n: '特性圖鑑', d: '特性、名組合、誰有哪個特性、神器錄' }, ...(this.g.mode === 'world' && this.g.ploys.near().length ? [{ k: 'ploy', n: '計略', d: '對附近的敵軍大軍施計：火攻、斷糧道、離間、散布謠言' }] : []), ...(this.g.mode === 'world' ? [{ k: 'camp', n: '紮營', d: `在路邊紮營休息半天（乾糧 ${this.g.hard.days()} 天份、疲勞 ${Math.round(this.H.fatigue || 0)}）` }] : []), { k: 'save', n: this.H.iron ? '存檔（鐵人：自動）' : '存檔' }, { k: 'auto', n: this.g.auto.on ? `電腦代玩：開（${this.g.auto.style.n}）` : '電腦代玩：關', d: '讓電腦替你玩，可以選方針：均衡、練功、打寶、積極攻城（P 鍵也可以切換，按方向鍵取回控制）' }, { k: 'end', n: '提前結算' }, { k: 'sound', n: `音樂 ${this.g.audio.on ? '開' : '關'}` }], { title: '選單', cls: 'main-menu' });
+    const k = await this.ui.choose([...(this.H.saga ? [{ k: 'saga', n: '劇情', d: '英傑傳奇的進度與目標' }] : []), { k: 'status', n: '狀態' }, { k: 'party', n: '隊伍' }, { k: 'equip', n: '裝備', sub: (this.H.bag || []).length || '' }, { k: 'items', n: '道具' }, { k: 'board', n: '情勢', d: '時局、機會（有期限）、民心', sub: (this.H.opps || []).filter((o) => !o.done && !o.missed).length || '' }, { k: 'missions', n: '任務', sub: this.H.missions.filter((m) => !m.done).length || '' }, { k: 'news', n: '年表' }, { k: 'realm', n: '天下' }, ...((this.G.rivals || []).length ? [{ k: 'rivals', n: '群雄榜', d: '你和電腦對手的排名' }, { k: 'martial', n: '武力榜', d: '天下最強的二十人' }] : []), { k: 'people', n: '人物', d: '稱號、結義兄弟、宿敵' }, { k: 'dex', n: '武將圖鑑', sub: Object.keys(this.H.dex || {}).length }, { k: 'tdex', n: '特性圖鑑', d: '特性、名組合、誰有哪個特性、神器錄' }, ...(this.g.mode === 'world' && this.g.ploys.near().length ? [{ k: 'ploy', n: '計略', d: '對附近的敵軍大軍施計：火攻、斷糧道、離間、散布謠言' }] : []), ...(this.g.mode === 'world' ? [{ k: 'camp', n: '紮營', d: `在路邊紮營休息半天（乾糧 ${this.g.hard.days()} 天份、疲勞 ${Math.round(this.H.fatigue || 0)}）` }] : []), { k: 'voices', n: '同伴與 AI 口白', d: '同伴議論的多寡；在瀏覽器裡跑語言模型，讓同伴用自己的口吻說話' }, { k: 'save', n: this.H.iron ? '存檔（鐵人：自動）' : '存檔' }, { k: 'auto', n: this.g.auto.on ? `電腦代玩：開（${this.g.auto.style.n}）` : '電腦代玩：關', d: '讓電腦替你玩，可以選方針：均衡、練功、打寶、積極攻城（P 鍵也可以切換，按方向鍵取回控制）' }, { k: 'end', n: '提前結算' }, { k: 'sound', n: `音樂 ${this.g.audio.on ? '開' : '關'}` }], { title: '選單', cls: 'main-menu' });
     if (k === 'saga') await this.g.saga.screen();
     if (k === 'status') await this.g.screens.status();
     if (k === 'party') await this.partyMenu();
+    if (k === 'voices') await this.g.voices.settings();
     if (k === 'equip') await equipScreen(this.g);
     if (k === 'items') await this.useItems();
     if (k === 'board') await this.g.board.screen();
@@ -208,7 +210,8 @@ export class Actions {
       const k = await this.ui.choose(list.map((p, i) => ({ k: i, n: `${p.g.name}　Lv${p.rec.lv}`, sub: `${TROOPS[this.troopOf(p)].n}　兵 ${p.rec.sol}/${p.solMax}`, d: `統${p.g.lead} 武${p.g.war} 智${p.g.int} 政${p.g.pol} 魅${p.g.cha}　策略 ${p.rec.sp}/${p.spMax}${i ? `　${isSworn(this.H, p.g.id) ? '結義兄弟' : `好感 ${bondOf(this.H, p.g.id)}`}` : ''}` })), { title: '隊伍' });
       if (k == null) return;
       const p = list[k];
-      const c = await this.ui.choose([{ k: 'info', n: '詳細' }, { k: 'equip', n: '裝備' }, { k: 'troop', n: `兵種（${TROOPS[this.troopOf(p)].n}）` }, ...(k ? [{ k: 'leave', n: '離隊', off: isSworn(this.H, p.g.id), d: isSworn(this.H, p.g.id) ? '結義兄弟不會離開你' : '' }] : [])], { title: p.g.name, cls: 'small' });
+      const c = await this.ui.choose([{ k: 'info', n: '詳細' }, { k: 'equip', n: '裝備' }, { k: 'troop', n: `兵種（${TROOPS[this.troopOf(p)].n}）` }, ...(k ? [{ k: 'chat', n: '談心', d: `看重${valuesText(p.g)}。和他聊聊（每天第一次好感 +2）；AI 口白開啟時可以自由打字` }] : []), ...(k ? [{ k: 'leave', n: '離隊', off: isSworn(this.H, p.g.id), d: isSworn(this.H, p.g.id) ? '結義兄弟不會離開你' : '' }] : [])], { title: p.g.name, cls: 'small' });
+      if (c === 'chat') await this.g.voices.chat(p.g);
       if (c === 'info') await this.g.screens.status(k ? p.g.id : undefined);
       if (c === 'equip') await equipScreen(this.g, k);
       if (c === 'troop') { const t = await this.ui.choose(Object.entries(TROOPS).map(([id, T]) => ({ k: id, n: T.n, d: T.d, off: id === 'cav' && !hasHorse(this.G, p.g, p.rec) })).concat([{ k: null, n: '返回' }]), { title: `${p.g.name}的兵種` }); if (t) { p.rec.troop = t; this.ui.toast(`${p.g.name}改率${TROOPS[t].n}`); } }
@@ -806,6 +809,7 @@ export class Actions {
     }
     if (!o.drill) {
       for (const p of party) { if (p.g.id !== this.H.pid) { mark(g, p.g.id, 3); if (out.result === 'win') addBond(g, p.g.id, 2); } }
+      g.voices.afterFight(out, foes, o);
       for (const u of out.foes || []) if (u.gid != null) { mark(g, u.gid, 2); if (out.result === 'win' && u.sol <= 0) versus(g, u.gid, true); if (out.result === 'lose') versus(g, u.gid, false); g.nemesis.note(u.gid, out.result === 'win', u.sol <= 0); }
     }
     await g.battle.say(out.result === 'win' ? '勝利！' : out.result === 'lose' ? '全軍潰敗……' : '撤退了。', 700);

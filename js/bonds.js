@@ -66,6 +66,7 @@ export function battleMods(game, foes) {
   const H = game.H, G = game.G, o = { atk: 1, foeAtk: 1, lines: [] };
   const swornIn = H.party.some((id) => isSworn(H, id));
   if (swornIn) o.atk *= hasT(H, 'yibo') ? 1.1 : 1.05;
+  { const hm = game.voices?.mods(); if (hm) { o.atk *= hm.atk; o.lines.push(...hm.lines); } }
   if (H.rage > 0) { o.atk *= 1.4; o.lines.push('為兄弟報仇！全軍悲憤，攻擊大幅上升！'); H.rage--; }
   for (const f of foes) {
     if (f.gid == null) continue;
@@ -84,6 +85,7 @@ export async function drink(game) {
   const talk = pick([`${x.name}喝得滿臉通紅，說起了小時候的事。`, `${x.name}舉杯說：「願天下早日太平！」`, `${x.name}和你比起了酒量，最後兩個人都醉倒了。`, `${x.name}唱起了家鄉的歌，大家都安靜下來聽。`, `${x.name}說：「跟著你，是我這輩子做得最對的事。」`, `${x.name}和店小二吵了起來，你好不容易才把他勸住。`]);
   for (const id of H.party) addBond(game, id, 8 + Math.floor(Math.random() * 5));
   await ui.say('', `和同伴們痛飲了一晚。（${cost} 金）\n${talk}\n（同伴的好感上升了）`);
+  await game.voices?.campfire('tavern');
   await offerOaths(game);
 }
 // a panel: who the player's general is close to, sworn to, and against
@@ -92,5 +94,5 @@ export function bondsHTML(game) {
   const sw = (H.sworn || []).map((id) => row(id, '結義兄弟')).join(''), rv = (H.rivals || []).map((id) => row(id, H.vendetta === id ? '仇人' : '宿敵')).join('');
   const pa = H.party.filter((id) => !isSworn(H, id)).map((id) => row(id, `好感 ${bondOf(H, id)}`)).join('');
   const vd = H.vendetta != null && !(H.rivals || []).includes(H.vendetta) ? row(H.vendetta, '仇人') : '';
-  return `${sw ? `<h4>結義兄弟</h4>${sw}` : ''}${pa ? `<h4>同伴（好感到 100 可以結義）</h4>${pa}` : ''}${rv || vd ? `<h4>宿敵與仇人</h4>${rv}${vd}` : ''}${!sw && !pa && !rv && !vd ? '<p>還沒有特別的人際關係。和同伴一起戰鬥、到酒館喝酒，好感就會上升。</p>' : ''}`;
+  return `${sw ? `<h4>結義兄弟</h4>${sw}` : ''}${pa ? `<h4>同伴（好感到 100 可以結義）</h4>${pa}` : ''}${rv || vd ? `<h4>宿敵與仇人</h4>${rv}${vd}` : ''}${!sw && !pa && !rv && !vd ? '<p>還沒有特別的人際關係。和同伴一起戰鬥、到酒館喝酒，好感就會上升。</p>' : ''}${game.voices?.pairsHTML() || ''}`;
 }

@@ -75,6 +75,7 @@ export class Hardship {
     await ui.fade(1, 300); this.pass(15); await ui.fade(0, 300);
     if (night && Math.random() < 0.25 && g.mode === 'world') { ui.toast('<b style="color:#ff8a6a">夜裡有賊人摸進了營地！</b>', 3000); await g.act.encounter(regionAt(g.pos.x, g.pos.z), g.world.at(g.pos.x, g.pos.z)); return; }
     ui.toast('紮營休息了半天，大家恢復了精神。', 3000); g.hud();
+    await g.voices?.campfire('camp');
   }
   // steps of time on the land without walking them (the days, the months)
   pass(n) {

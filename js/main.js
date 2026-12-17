@@ -44,13 +44,14 @@ import { mark } from './dex.js';
 import { sagesHere, SAGES } from './sages.js';
 import { partyFx, rollRelic, giveRelic, RELICS } from './relics.js';
 import { noteDisasters, enterStricken, disasterAt, DIS_N } from './disaster.js';
+import { Voices } from './voices.js';
 
 const SAVE = 'sanguo-heroes-save-v1';
 const DIRS = { down: [0, 1, 0], left: [-1, 0, 1], right: [1, 0, 2], up: [0, -1, 3] };
 
 class Game {
   constructor() {
-    this.ui = new UI(this); this.audio = new Audio(); this.battle = new Battle(this); this.act = new Actions(this); this.screens = new Screens(this); this.events = new Events(this); this.story = new Story(this); this.auto = new AutoPlay(this); this.board = new Board(this); this.roam = new Roam(this, personSheet); this.crowd = new Crowd(this, personSheet); this.camps = new Armies(this, personSheet); this.outlaws = new Outlaws(this, personSheet); this.horses = new Horses(this); this.stories = new Stories(this); this.ties = new Ties(this); this.hard = new Hardship(this); this.nemesis = new Nemesis(this); this.court = new Court(this); this.arena = new Arena(this); this.unrest = new Unrest(this, personSheet); this.ploys = new Ploys(this); this.saga = new Saga(this);
+    this.ui = new UI(this); this.audio = new Audio(); this.battle = new Battle(this); this.act = new Actions(this); this.screens = new Screens(this); this.events = new Events(this); this.story = new Story(this); this.auto = new AutoPlay(this); this.board = new Board(this); this.roam = new Roam(this, personSheet); this.crowd = new Crowd(this, personSheet); this.camps = new Armies(this, personSheet); this.outlaws = new Outlaws(this, personSheet); this.horses = new Horses(this); this.stories = new Stories(this); this.ties = new Ties(this); this.hard = new Hardship(this); this.nemesis = new Nemesis(this); this.court = new Court(this); this.arena = new Arena(this); this.unrest = new Unrest(this, personSheet); this.ploys = new Ploys(this); this.saga = new Saga(this); this.voices = new Voices(this);
     this.view = new View(document.getElementById('stage'));
     this.keys = new Set(); this.mode = 'title';
     addEventListener('keydown', (e) => { if (this.ui.busy) return; this.keys.add(e.key); if (e.repeat && !e.key.startsWith('Arrow') && !'wasdWASD'.includes(e.key)) return; if (['c', 'C', 'Escape', 'm', 'M'].includes(e.key) && (this.mode === 'world' || this.mode === 'town')) { e.preventDefault(); this.act.menu(); } if ((e.key === 'z' || e.key === 'Z' || e.key === 'Enter' || e.key === ' ') && (this.mode === 'world' || this.mode === 'town')) { e.preventDefault(); this.interact(); } if (e.key.startsWith('Arrow')) e.preventDefault(); });
@@ -95,7 +96,7 @@ class Game {
     if (d.pos.place != null) this.enterPlace(this.world.places[d.pos.place], true, d.pos); else if (d.pos.town != null) this.enterTown(d.pos.town, true, d.pos); else this.enterWorld(d.pos.x, d.pos.z, d.pos.dir);
     if (this.H.inBattle) setTimeout(() => this.hard.loaded(), 600);
   }
-  load2() { this.world ||= buildWorld(); this.G.roam = true; this.mode = 'world'; document.body.classList.add('playing'); assignLooks(this.G.gens); }
+  load2() { this.world ||= buildWorld(); this.G.roam = true; this.mode = 'world'; document.body.classList.add('playing'); assignLooks(this.G.gens); this.voices.pending = null; this.voices.resume(); }
   get me() { return this.G.gens[this.H.pid]; }
   // the party as [{ g, rec, look, solMax, spMax }]
   partyList() { syncParty(this); const cmd = this.perk().troop, curb = this.court?.curbed(); return [this.H.pid, ...this.H.party, ...(this.H.guests || [])].map((id) => { const g = this.G.gens[id], rec = this.H.rec[id]; rec.cmd = cmd; return { g, rec, look: this.lookOf(g), solMax: Math.round(solMax(g, rec) * (curb ? 0.75 : 1)), spMax: spMax(g, rec) }; }); }
@@ -251,7 +252,7 @@ class Game {
     // the next frame is asked for first: an error in one step must never stop the game drawing (that looks like a freeze)
     requestAnimationFrame((t2) => this.frame(t2));
     try {
-      if (this.mode === 'world' || this.mode === 'town') { this.camTick(dt); this.boardT = (this.boardT || 0) + dt; if (this.boardT > 0.5 && !this.ui.busy) { this.boardT = 0; this.board.check(); fameCheck(this); } if (this.auto.on) { this.auto.watch(dt); if (!this.ui.busy && !this.locked && !this.pos?.moving) this.auto.tick(dt); } this.move(dt); this.npcTick(dt); this.armyTick(dt); this.roam.tick(dt); this.crowd.tick(dt); this.camps.tick(dt); this.outlaws.tick(dt); this.horses.tick(dt); this.unrest.tick(dt); this.moodTick(); if (this.pos) this.view.updateChunks(this.pos.x, this.pos.z, 1); if (this.mode === 'world' && this.pos?.moving) { this.mapT = (this.mapT || 0) + dt; if (this.mapT > 0.1) { this.mapT = 0; this.screens.minimap(); } } if (this.screens.mmDue) this.screens.minimap(); }
+      if (this.mode === 'world' || this.mode === 'town') { this.camTick(dt); this.boardT = (this.boardT || 0) + dt; if (this.boardT > 0.5 && !this.ui.busy) { this.boardT = 0; this.board.check(); fameCheck(this); if (!this.locked && !this.auto.on && !this.pos?.moving) this.voices.flush(); } if (this.auto.on) { this.auto.watch(dt); if (!this.ui.busy && !this.locked && !this.pos?.moving) this.auto.tick(dt); } this.move(dt); this.npcTick(dt); this.armyTick(dt); this.roam.tick(dt); this.crowd.tick(dt); this.camps.tick(dt); this.outlaws.tick(dt); this.horses.tick(dt); this.unrest.tick(dt); this.moodTick(); if (this.pos) this.view.updateChunks(this.pos.x, this.pos.z, 1); if (this.mode === 'world' && this.pos?.moving) { this.mapT = (this.mapT || 0) + dt; if (this.mapT > 0.1) { this.mapT = 0; this.screens.minimap(); } } if (this.screens.mmDue) this.screens.minimap(); }
       if (this.mode === 'world' || this.mode === 'town') this.view.render(dt);
     } catch (e) { console.error(e); if (this.pos) this.pos.moving = false; }
   }

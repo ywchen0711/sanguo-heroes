@@ -21,7 +21,7 @@ export function mark(game, id, level) {
 }
 export const dexCount = (H) => Object.keys(H.dex || {}).length;
 const best = (g) => { const k = [['lead', '統率'], ['war', '武力'], ['int', '智力'], ['pol', '政治'], ['cha', '魅力']].sort((a, b) => g[b[0]] - g[a[0]]); return k; };
-function bioOf(G, g) {
+export function bioOf(G, g) {
   const b = BIO[g.name];
   if (b) return b;
   const [[, s1], [, s2]] = best(g), f0 = g.fac0 && G.factions[g.fac0];

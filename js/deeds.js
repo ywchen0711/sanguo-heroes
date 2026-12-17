@@ -22,7 +22,10 @@ export function changed(game, text) {
   game.ui.toast(`<b style="color:#ff9a6a">歷史改變了：${text}</b>`, 5000);
 }
 export const stat = (H, k) => (H.st[k] ||= 0);
-export const bump = (H, k, n = 1) => { H.st[k] = (H.st[k] || 0) + n; };
+// every deed that counts goes through bump(); voices.js listens, so the companions can have their say
+let bumpHook = null;
+export const onBump = (f) => { bumpHook = f; };
+export const bump = (H, k, n = 1) => { H.st[k] = (H.st[k] || 0) + n; try { bumpHook?.(k, n); } catch (e) { console.error(e); } };
 
 // ---------------------------------------------------------------- titles: earned by what one does, and they change how the world treats you
 export const TITLES = [
