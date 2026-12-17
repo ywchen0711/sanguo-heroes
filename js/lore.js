@@ -45,9 +45,24 @@ export function world(game) {
 }
 
 // 附近的城
+// 方位與路程：照地圖座標算好給模型 (x 向東、y 向南)，模型自己推的方位常常錯
+const DIRS = ['東', '東南', '南', '西南', '西', '西北', '北', '東北'];
+export function dirOf(a, b) { const dx = b.x - a.x, dy = b.y - a.y; if (!dx && !dy) return '同一處'; return DIRS[Math.round(((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360) / 45) % 8]; }
+const posOf = (c) => CITY_POS[c.id] || { x: c.x, y: c.y };
+export const liOf = (a, b) => Math.round(Math.hypot(posOf(a).x - posOf(b).x, posOf(a).y - posOf(b).y) / 10) * 10;
+// 沿著官道走：最少經過幾座城
+export function route(G, a, b) {
+  const prev = { [a.id]: -1 }, Q = [a.id];
+  while (Q.length) { const u = Q.shift(); if (u === b.id) break; for (const v of G.cities[u].adj) if (prev[v] == null) { prev[v] = u; Q.push(v); } }
+  if (prev[b.id] == null) return null; const path = []; for (let u = b.id; u !== -1; u = prev[u]) path.unshift(G.cities[u]); return path;
+}
+export function geo(G, a, b, both) {
+  const r = route(G, a, b), via = r ? r.slice(1, -1).map((c) => c.name) : [];
+  return `${b.name}在${a.name}的${dirOf(a, b)}方${both ? `（反過來說，${a.name}在${b.name}的${dirOf(b, a)}方）` : ''}，相距約 ${liOf(a, b)} 里${r ? (via.length ? `，走官道要經過${via.join('、')}` : '，兩城有官道直通') : ''}`;
+}
 export function around(game) {
   const G = game.G, { C } = here(game);
-  return `${C.name}（${facName(G, C.owner)}，守兵 ${C.troops}）的鄰城：${C.adj.map((i) => G.cities[i]).map((c) => `${c.name}（${facName(G, c.owner)}，守兵 ${c.troops}）`).join('、')}。`;
+  return `${C.name}（${facName(G, C.owner)}，守兵 ${C.troops}）的鄰城：${C.adj.map((i) => G.cities[i]).map((c) => `${C.name}${dirOf(C, c)}方的${c.name}（${facName(G, c.owner)}，守兵 ${c.troops}）`).join('、')}。`;
 }
 
 // 一個人：在哪、跟誰、能力，和這位同伴的關係
@@ -138,6 +153,17 @@ export function brief(game, voices, x, q, persona, bioOf) {
     plan ||= `你的看法：現在天下最大的勢力是${fs[0].f.name}（${fs[0].n} 座城），其次是${fs[1]?.f.name || '無'}。${k >= 0 ? `我們${fs[k].f.name}軍只有 ${fs[k].n} 座城，在 ${fs.length} 個勢力裡排第 ${k + 1}，還差得遠。` : '我們還沒有自己的城。'}`;
   }
   if (NEAR.test(q) || NEXT.test(q)) parts.push(around(game));
+  // 提到的城：方位、路程、誰的地盤 (一個字的城名要寫成「某城」才算，免得「吳」「鄴」誤判)
+  const here0 = here(game).C, named = G.cities.filter((c) => (c.name.length >= 2 ? q.includes(c.name) : q.includes(c.name + '城') || q.includes(c.name + '郡')))
+    .sort((a, b) => q.indexOf(a.name) - q.indexOf(b.name)).slice(0, 3);
+  if (named.length) {
+    const lines = [];
+    if (named.length >= 2) for (let i = 1; i < named.length; i++) lines.push(geo(G, named[i], named[0], true));
+    for (const c of named) if (c.id !== here0.id) lines.push(geo(G, here0, c));
+    for (const c of named) lines.push(`${c.name}是${facName(G, c.owner)}的地盤，守兵 ${c.troops}`);
+    parts.push(`地理（照地圖算好的，方位一定要照抄，不要自己推算）：${lines.join('；')}。`);
+    plan = (plan ? plan + '\n' : '') + `你知道的地理：${lines.slice(0, 2).join("；")}。`;
+  }
   if (SELF.test(q)) { parts.push(self(game, x)); plan ||= selfView(game, x); }
   if (NEXT.test(q)) {
     const a = advice(game, x, persona), [m, n] = a;

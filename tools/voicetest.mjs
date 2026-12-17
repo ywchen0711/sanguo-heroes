@@ -85,6 +85,9 @@ await drain(/沒事了/, 10);
 const nx = await page.evaluate((id) => SG.voices.answer(SG.G.gens[id], 'next'), gy);
 console.log('   關羽：' + nx);
 ok(/依.{1,2}看/.test(nx) && /平原|徵兵|濮陽|南皮|北海|鄴|山賊|任務|洞|糧/.test(nx), 'the template answer to 下一步 names a concrete move');
+// 5c) geography is worked out from the map, not left to the model
+const geoF = await page.evaluate(async () => { const L = await import('/js/lore.js'), V = await import('/js/voices.js'), D = await import('/js/dex.js'); const x = SG.G.gens[SG.H.party[0]]; return L.brief(SG, SG.voices, x, '漢中在武威的哪個方向？', V.persona(x), D.bioOf).plan; });
+ok(/漢中在武威的東南方/.test(geoF), 'directions between cities come from the map: ' + geoF.slice(0, 30));
 // 6) harmony in battle: two who hate each other weaken the party; sworn friends strengthen it
 const mods = await page.evaluate(async () => { const { battleMods } = await import('/js/bonds.js'); const [a, b] = SG.H.party; SG.voices.addPair(a, b, -100); const bad = battleMods(SG, []); SG.voices.addPair(a, b, 200); const good = battleMods(SG, []); return { bad, good }; });
 ok(mods.bad.atk < 1 && mods.bad.lines.some((l) => /看不順眼/.test(l)), `feuding companions lower attack (${mods.bad.atk.toFixed(2)})`);
@@ -113,7 +116,7 @@ if (LLM) {
   for (let i = 0; i < 2; i++) { page.evaluate(() => SG.voices.campfire('camp')); await wait(200); console.log('   ' + (await drain(/各有各的道理|同在一隊/, 80)).join('\n   ')); }
   // free chat
   page.evaluate((id) => SG.voices.chat(SG.G.gens[id]), gy); await wait(800);
-  const QS = [['雲長，你覺得呂布這個人怎麼樣？', /呂布/], ['我們下一步該怎麼走？', /徵兵|兵力|補|平原|濮陽|山賊|練/], ['你覺得曹操這個人怎麼樣？', /曹操/], ['現在天下誰的勢力最大？', /董卓|劉表|劉焉/], ['你覺得自己武藝如何？', /武|刀|勇/]];
+  const QS = [['雲長，你覺得呂布這個人怎麼樣？', /呂布/], ['我們下一步該怎麼走？', /徵兵|兵力|補|平原|濮陽|山賊|練/], ['你覺得曹操這個人怎麼樣？', /曹操/], ['現在天下誰的勢力最大？', /董卓|劉表|劉焉/], ['你覺得自己武藝如何？', /武|刀|勇/], ['漢中在武威的哪個方向？', /東南/], ['從這裡去成都要怎麼走？', /西南|長安|漢中|梓潼/]];
   for (const [q, want] of QS) {
     await page.type('.vc-form input', q); await page.keyboard.press('Enter');
     for (let i = 0; i < 120; i++) { await wait(500); if (i > 1 && await page.evaluate(() => !document.querySelector('.vc-form input').disabled)) break; }
