@@ -17,6 +17,7 @@ import { onBump } from './deeds.js';
 import { bioOf } from './dex.js';
 import { LADIES } from './data/ladies.js';
 import * as AI from './llm.js';
+import * as Lore from './lore.js';
 
 // 模型跳出角色 (道歉、說自己是 AI) 時改用寫好的台詞
 const OOC = /^(對不起|抱歉|作為|我是一個|我無法|我不能)|AI|語言模型|人工智慧/;
@@ -129,7 +130,8 @@ const REBUT = {
 const HIST = [['甘寧', '凌統', -60], ['張飛', '呂布', -45], ['關羽', '呂布', -40], ['曹操', '呂布', -30], ['關羽', '呂蒙', -60], ['馬超', '曹操', -70], ['劉備', '呂布', -30], ['周瑜', '諸葛亮', -30],
   ['諸葛亮', '魏延', -35], ['關羽', '黃忠', -10], ['關羽', '張飛', 70], ['劉備', '關羽', 70], ['劉備', '張飛', 70], ['孫策', '周瑜', 70], ['曹操', '典韋', 45],
   ['曹操', '許褚', 45], ['呂布', '陳宮', 15], ['呂布', '高順', 30], ['孫策', '太史慈', 30], ['大喬', '小喬', 70], ['甘寧', '呂蒙', 30], ['夏侯惇', '夏侯淵', 60]];
-const dist = (a, b) => AXES.reduce((s, k) => s + Math.abs(a.v[k] - b.v[k]), 0);
+export const histOf = (x, y) => HIST.find(([p, q]) => (p === x.name && q === y.name) || (p === y.name && q === x.name))?.[2] ?? null;
+export const dist = (a, b) => AXES.reduce((s, k) => s + Math.abs(a.v[k] - b.v[k]), 0);
 
 // 議論多寡 (設定)：多 / 少 / 關
 const FREQ_KEY = 'sanguo-heroes-voices';
@@ -325,7 +327,7 @@ export class Voices {
     if (H.chatDay?.[x.id] !== H.days) { (H.chatDay ||= {})[x.id] = H.days; addBond(this.g, x.id, 2); }
     if (AI.ready()) return this.freeChat(x);
     for (;;) {
-      const k = await ui.choose([{ k: 'how', n: '「近來可好？」' }, { k: 'me', n: '「你覺得我這個人怎麼樣？」' }, { k: 'mates', n: '「你覺得隊裡的人怎麼樣？」' }, { k: 'val', n: '「你最看重什麼？」' },
+      const k = await ui.choose([{ k: 'how', n: '「近來可好？」' }, { k: 'me', n: '「你覺得我這個人怎麼樣？」' }, { k: 'mates', n: '「你覺得隊裡的人怎麼樣？」' }, { k: 'next', n: '「接下來該怎麼走？」' }, { k: 'val', n: '「你最看重什麼？」' },
         { k: null, n: '「沒事了。」' }], { title: `和${x.name}談心　好感 ${bondOf(H, x.id)}`, cls: 'small' });
       if (!k) return;
       await ui.say(x.name, this.answer(x, k), this.g.lookOf(x));
@@ -334,6 +336,7 @@ export class Voices {
   answer(x, k) {
     const H = this.H, p = persona(x), b = bondOf(H, x.id), I = p.V.I, me = this.call(x);
     if (k === 'how') return b >= 80 ? `跟著${me}，${I}每天都覺得有奔頭。` : b >= 40 ? `還過得去。只要${me}不嫌棄，${I}會一直跟著。` : `……還行吧。`;
+    if (k === 'next') { const [m, n] = Lore.advice(this.g, x, p); return m ? `依${I}看，${m.t}。${m.why}。${n ? `不然的話，${n.t}也行。` : ''}` : `${I}聽${me}的。`; }
     if (k === 'val') return `${I}最看重的是${valuesText(x)}。${p.v.ren <= -1 ? '仁義那一套，' + I + '不怎麼信。' : ''}${p.v.yi >= 2 ? '最恨的是背信棄義的小人。' : ''}`;
     if (k === 'me') {
       const st = H.st, likes = (st.ren || 0) * p.v.ren - (st.cruel || 0) * p.v.ren * 1 - (st.turns || 0) * p.v.yi * 2 + (st.tacs || 0) / 10 * p.v.mou;
@@ -360,10 +363,16 @@ export class Voices {
       form.onsubmit = async (e) => {
         e.preventDefault(); const q = input.value.trim(); if (!q || busy) return; input.value = ''; add('me', q); busy = true; input.disabled = true;
         const span = add('x', '……'); msgs.push({ role: 'user', content: q });
-        const sys = this.personaPrompt(x) + `\n最近隊伍裡發生的事：${(this.H.voiceLog || []).slice(-5).map((l) => l.t).join('；') || '沒什麼特別的'}。\n` +
-          `隊裡的其他人：${this.H.party.filter((id) => id !== x.id).map((id) => `${this.G.gens[id].name}（你覺得${this.pairWord(this.pair(x.id, id))}）`).join('、') || '沒有'}。\n` +
-          `現在${this.me.name}找你談心。用${x.name}的身分和口吻、用繁體中文回答，每次 1 到 3 句，不要旁白或動作描寫，不要提到你是 AI。`;
-        const t = await AI.chat([{ role: 'system', content: sys }, ...msgs.slice(-8)], { onText: (s) => { span.textContent = AI.tidy(s, x.name) || '……'; log.scrollTop = log.scrollHeight; }, maxTokens: 120, temperature: 0.8 });
+        const B = Lore.brief(this.g, this, x, q, persona(x), bioOf);
+        const sys = this.personaPrompt(x) + `\n\n【現在的情況】（這是這個遊戲裡的天下，和史書不一樣，一切以這裡為準）\n${B.facts}\n` +
+          (B.analysis ? '' : `最近隊伍裡發生的事：${(this.H.voiceLog || []).slice(-3).map((l) => l.t).join('；') || '沒什麼特別的'}。\n` +
+          `隊裡的其他人：${this.H.party.filter((id) => id !== x.id).map((id) => `${this.G.gens[id].name}（你覺得${this.pairWord(this.pair(x.id, id))}）`).join('、') || '沒有'}。\n`) +
+          (B.plan ? `\n${B.plan}\n回答時就照這個看法或主張說，用你自己的口吻，不要另外編別的。\n` : '') +
+          `\n現在${this.me.name}找你談心。用${x.name}的身分和口吻、用繁體中文回答，每次 1 到 3 句，不要旁白或動作描寫，不要提到你是 AI。` +
+          '提到地名、人名、數字時只能用上面資料裡有的；資料裡沒有的事，就說你不清楚，不要編造。';
+        // 問到局勢或計畫時不帶舊對話 (小模型會被舊話帶偏)；閒聊才帶最近幾句
+        const hist = B.analysis ? msgs.slice(-1) : msgs.slice(-6);
+        const t = await AI.chat([{ role: 'system', content: sys }, ...hist], { onText: (s) => { span.textContent = AI.tidy(s, x.name) || '……'; log.scrollTop = log.scrollHeight; }, maxTokens: 130, temperature: B.analysis ? 0.4 : 0.7 });
         const cut = (v) => (v.match(/[^。！？]+[。！？]?/g) || [v]).slice(0, 3).join(''), ans = t && !OOC.test(AI.tidy(t, x.name)) ? cut(AI.tidy(t, x.name)) || '……' : '……（他想了想，沒有回答）';
         span.textContent = ans; msgs.push({ role: 'assistant', content: ans }); busy = false; input.disabled = false; input.focus();
       };

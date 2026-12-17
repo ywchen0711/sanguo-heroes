@@ -81,6 +81,10 @@ const chatSaid = await drain(/隊裡的人/, 6);
 console.log('   ' + chatSaid.join('\n   '));
 ok(chatSaid.some((s) => /呂布：/.test(s)), '談心 with 呂布 gives an answer about his mates');
 await drain(/沒事了/, 10);
+// 5b) 「接下來該怎麼走？」 without AI: advice the game worked out
+const nx = await page.evaluate((id) => SG.voices.answer(SG.G.gens[id], 'next'), gy);
+console.log('   關羽：' + nx);
+ok(/依.{1,2}看/.test(nx) && /平原|徵兵|濮陽|南皮|北海|鄴|山賊|任務|洞|糧/.test(nx), 'the template answer to 下一步 names a concrete move');
 // 6) harmony in battle: two who hate each other weaken the party; sworn friends strengthen it
 const mods = await page.evaluate(async () => { const { battleMods } = await import('/js/bonds.js'); const [a, b] = SG.H.party; SG.voices.addPair(a, b, -100); const bad = battleMods(SG, []); SG.voices.addPair(a, b, 200); const good = battleMods(SG, []); return { bad, good }; });
 ok(mods.bad.atk < 1 && mods.bad.lines.some((l) => /看不順眼/.test(l)), `feuding companions lower attack (${mods.bad.atk.toFixed(2)})`);
@@ -109,14 +113,15 @@ if (LLM) {
   for (let i = 0; i < 2; i++) { page.evaluate(() => SG.voices.campfire('camp')); await wait(200); console.log('   ' + (await drain(/各有各的道理|同在一隊/, 80)).join('\n   ')); }
   // free chat
   page.evaluate((id) => SG.voices.chat(SG.G.gens[id]), gy); await wait(800);
-  for (const q of ['雲長，你覺得呂布這個人怎麼樣？', '我們下一步該怎麼走？']) {
+  const QS = [['雲長，你覺得呂布這個人怎麼樣？', /呂布/], ['我們下一步該怎麼走？', /徵兵|兵力|補|平原|濮陽|山賊|練/], ['你覺得曹操這個人怎麼樣？', /曹操/], ['現在天下誰的勢力最大？', /董卓|劉表|劉焉/], ['你覺得自己武藝如何？', /武|刀|勇/]];
+  for (const [q, want] of QS) {
     await page.type('.vc-form input', q); await page.keyboard.press('Enter');
     for (let i = 0; i < 120; i++) { await wait(500); if (i > 1 && await page.evaluate(() => !document.querySelector('.vc-form input').disabled)) break; }
     await wait(500);
     const a = await page.evaluate(() => [...document.querySelectorAll('.vc-x span')].pop().textContent); console.log('   我：' + q + '\n   關羽：' + a);
-    ok(a.length > 4 && a !== '……', 'free chat answers: ' + a.slice(0, 20));
+    ok(a.length > 4 && want.test(a), 'free chat answers from the game facts: ' + a.slice(0, 24));
   }
-  ok(await page.evaluate(() => [...document.querySelectorAll('.vc-me span')].length === 2), 'typing in the chat box is not eaten by the game keys');
+  ok(await page.evaluate((n) => [...document.querySelectorAll('.vc-me span')].length === n, QS.length), 'typing in the chat box is not eaten by the game keys');
   if (shot) await page.screenshot({ path: shot + '_chat.png' });
   await page.keyboard.press('Escape'); await wait(300);
   ok(!(await page.evaluate(() => !!document.querySelector('.vchat'))), 'Esc closes the chat');
